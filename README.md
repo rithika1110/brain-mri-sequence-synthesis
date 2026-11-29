@@ -528,16 +528,3 @@ The BraTS dataset is subject to its own terms of use and licensing conditions.
 
 ---
 
-## 👩‍💻 Author
-
-**Developed as a Deep Learning and Medical Image Synthesis Research Project.**
-
-**Project:** Brain MRI Sequence Synthesis Using Deep Learning  
-**Dataset:** BraTS 2021  
-**Framework:** PyTorch  
-**Architecture:** 2D U-Net  
-**Domain:** Artificial Intelligence | Deep Learning | Medical Image Processing
-
----
-
-⭐ If you find this project useful, consider giving the repository a star!
