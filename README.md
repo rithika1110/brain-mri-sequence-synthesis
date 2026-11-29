@@ -1,140 +1,339 @@
-# Brain MRI Sequence Synthesis (BraTS2021)
+# 🧠 Brain MRI Sequence Synthesis Using Deep Learning (BraTS 2021)
 
-> Can AI generate realistic brain MRI scans? This project synthesizes **T1, T1ce and T2** brain MRI volumes using a dedicated deep learning model for each sequence, then benchmarks the results against real scans with side-by-side slices and cross-modality comparisons.
-
-![Real vs Generated](real_vs_generated_v2.png)
+> Can AI generate realistic brain MRI scans? This project explores cross-modality brain MRI synthesis using deep learning. It generates missing MRI sequences (FLAIR, T1, T1ce and T2) from the other available modalities using a 2D U-Net architecture. The generated scans are evaluated against real MRI images using Whole SSIM, Brain SSIM and PSNR metrics on 251 validation patients.
 
 ---
 
-## Table of Contents
-1. [Overview](#overview)
-2. [Highlights](#highlights)
-3. [Dataset](#dataset)
-4. [Model Architecture](#model-architecture)
-5. [Repository Structure](#repository-structure)
-6. [Installation](#installation)
-7. [Usage](#usage)
-8. [Results](#results)
-9. [Limitations](#limitations)
-10. [Citation and Acknowledgements](#citation-and-acknowledgements)
-11. [License](#license)
-12. [Author](#author)
+## 📌 Table of Contents
+
+1. Overview
+2. Project Objectives
+3. Key Features
+4. Dataset
+5. Model Architecture
+6. Training Configuration
+7. Repository Structure
+8. Installation
+9. Usage
+10. Results and Evaluation
+11. Performance Ranking
+12. Limitations
+13. Future Improvements
+14. Citation and Acknowledgements
+15. License
 
 ---
 
-## Overview
+## 1. Overview
 
-Acquiring multiple MRI sequences for every patient is time-consuming and costly, and some sequences (for example contrast-enhanced T1ce) require injecting a contrast agent. This project explores **cross-modality MRI synthesis**: generating a missing sequence from the other available ones.
+Magnetic Resonance Imaging (MRI) is an important medical imaging technique used to examine brain structures and identify abnormalities such as brain tumours.
 
-Three separate models are trained, one per target sequence:
+However, acquiring multiple MRI sequences for every patient can be time-consuming and expensive. Some sequences, such as T1ce, also require the injection of a contrast agent.
 
-| Model | Target sequence | Checkpoint |
+This project focuses on **cross-modality MRI synthesis**, where a missing MRI sequence is generated using the other three available MRI modalities.
+
+The system uses deep learning and a 2D U-Net architecture to learn the relationship between different MRI sequences and generate realistic brain MRI images.
+
+The generated images are compared with real MRI scans to evaluate their quality and similarity.
+
+### MRI Modalities
+
+- **FLAIR:** Highlights abnormalities and lesions by suppressing fluid signals.
+- **T1:** Provides anatomical details of brain structures.
+- **T1ce:** Contrast-enhanced T1 imaging that helps highlight tumour-related regions.
+- **T2:** Provides information about tissue abnormalities and fluid content.
+
+---
+
+## 2. Project Objectives
+
+The main objectives of this project are:
+
+- To generate missing brain MRI sequences using available MRI modalities.
+- To develop a deep learning-based MRI synthesis model.
+- To implement a 2D U-Net architecture with residual connections.
+- To preserve important anatomical structures during image generation.
+- To evaluate generated MRI images using SSIM and PSNR metrics.
+- To compare the performance of different MRI target sequences.
+- To investigate the potential of AI-based MRI synthesis for research and educational purposes.
+
+---
+
+## 3. Key Features
+
+- Deep learning-based brain MRI sequence synthesis.
+- Trained using the publicly available BraTS 2021 dataset.
+- 2D U-Net architecture with encoder-decoder structure and skip connections.
+- Three input MRI modalities and one predicted target modality.
+- Brain-region-weighted reconstruction loss.
+- Quantitative evaluation using Whole SSIM, Brain SSIM and PSNR.
+- Evaluation performed on 251 validation patients.
+- Generated MRI volumes saved in NIfTI (`.nii.gz`) format.
+- Real-versus-generated MRI visualization and comparison.
+- Separate evaluation of FLAIR, T1, T1ce and T2 sequences.
+
+---
+
+## 4. Dataset
+
+**Dataset:** BraTS 2021 (Brain Tumor Segmentation Challenge)
+
+The BraTS 2021 dataset contains multi-parametric MRI scans of patients with brain gliomas.
+
+Each patient scan includes four MRI modalities:
+
+| Modality | Description |
+|---|---|
+| FLAIR | Fluid-Attenuated Inversion Recovery |
+| T1 | T1-weighted MRI |
+| T1ce | Contrast-enhanced T1-weighted MRI |
+| T2 | T2-weighted MRI |
+
+### Data Preprocessing
+
+The MRI dataset is preprocessed before training.
+
+The preprocessing steps include:
+
+1. Loading MRI volumes.
+2. Extracting axial slices.
+3. Resizing images to 128 × 128 pixels.
+4. Normalizing image intensity values between 0 and 1.
+5. Organizing the four MRI modalities into input and target sequences.
+6. Preparing tumour segmentation masks for brain-region weighting.
+
+### Dataset Format
+
+Processed patient data is stored in compressed NumPy (`.npz`) format.
+
+| Key | Shape | Description |
 |---|---|---|
-| T1 model | T1 | `best_t1.pth` |
-| T1ce model | T1 with contrast (T1ce) | `best_t1ce.pth` |
-| T2 model | T2 | `best_t2.pth` |
+| `x` | `(slices, 4, 128, 128)` | Four MRI modalities |
+| `seg` | `(slices, 128, 128)` | Tumour segmentation labels |
 
-Generated volumes are saved as NIfTI (`.nii.gz`) and compared with the real scans.
+For each target sequence, the other three MRI modalities are provided as input, and the model predicts the missing sequence.
 
-## Highlights
+**Dataset Source:** [BraTS 2021 Challenge](http://braintumorsegmentation.org/)
 
-- One dedicated model per MRI sequence (T1, T1ce, T2)
-- 2D residual U-Net with skip connections, about 7.7M parameters (about 31 MB per checkpoint)
-- Trained on the public **BraTS 2021** brain tumour dataset
-- Outputs in NIfTI format, viewable in 3D Slicer or ITK-SNAP
-- Pretrained weights and sample real vs. generated volumes included
+Note: The complete processed dataset is not included in this repository because of GitHub file-size limitations.
 
-## Dataset
+---
 
-Source: **BraTS 2021** (Brain Tumor Segmentation Challenge), multi-parametric MRI of glioma patients.
+## 5. Model Architecture
 
-Each case was preprocessed and stored as a compressed `.npz` file (for example `BraTS2021_01597.npz`) containing:
+The project uses a **2D U-Net architecture with residual connections** for MRI sequence synthesis.
 
-| Key | Shape | Type | Description |
-|---|---|---|---|
-| `x` | `(slices, 4, 128, 128)` | float16, range 0 to 1 | Axial slices, 4 MRI modalities, resized to 128 x 128 and intensity-normalized |
-| `seg` | `(slices, 128, 128)` | uint8 | Tumour segmentation labels |
+The model follows an encoder-decoder structure.
 
-For each target sequence, the model takes the **other three modalities as input (3 channels)** and predicts the missing one (1 channel).
+### Architecture Overview
 
-The full processed dataset (`processed/`, `processed.zip`, about 5.3 GB, and `synth_dataset.zip`, about 4.5 GB) is **not included** in this repository because of GitHub's file size limits.
+**Input Layer**
+- Three MRI input channels.
+- Image resolution: 128 × 128.
 
-**Download:** _add your Google Drive / Kaggle / Hugging Face link here_
+**Encoder**
+- Extracts spatial and anatomical features.
+- Feature channels: 32, 64, 128 and 256.
+- Uses convolutional layers and downsampling.
 
-To get the raw data, register at the [BraTS 2021 challenge page](http://braintumorsegmentation.org/) or download it from Kaggle.
+**Bottleneck**
+- Feature channels: 512.
+- Captures deeper image representations.
 
-## Model Architecture
+**Decoder**
+- Reconstructs the MRI image.
+- Uses transposed convolution for upsampling.
+- Uses skip connections to preserve spatial information.
 
-The checkpoints correspond to a **2D residual U-Net**:
+**Output Layer**
+- 1 × 1 convolution.
+- Produces one synthesized MRI target sequence.
 
+### Architecture Flow
+
+```text
+Input MRI (3 Channels)
+       |
+       v
+    Encoder
+       |
+  32 Channels
+       |
+  64 Channels
+       |
+ 128 Channels
+       |
+ 256 Channels
+       |
+       v
+   Bottleneck
+   512 Channels
+       |
+       v
+    Decoder
+       |
+ 256 Channels
+       |
+ 128 Channels
+       |
+  64 Channels
+       |
+  32 Channels
+       |
+       v
+  Output Layer
+       |
+       v
+Generated MRI (1 Channel)
 ```
-Input (3 channels, 128 x 128)
-   |
-Encoder:  e1 (32) -> e2 (64) -> e3 (128) -> e4 (256)    [downsampling between levels]
-   |
-Bottleneck: mid (512)
-   |
-Decoder:  u4 + d4 (256) -> u3 + d3 (128) -> u2 + d2 (64) -> u1 + d1 (32)
-          [transposed conv 2x2 upsampling + skip connections from encoder]
-   |
-Output: 1x1 convolution -> 1 channel (synthesized sequence)
-```
 
-Each block contains:
-- Two 3x3 convolutions with normalization and activation
-- A 1x1 convolution residual shortcut (`sk`)
+### Model Specifications
 
 | Property | Value |
 |---|---|
-| Input channels | 3 |
-| Output channels | 1 |
-| Feature widths | 32, 64, 128, 256, 512 |
-| Encoder / decoder levels | 4 + bottleneck |
-| Parameters | about 7.7 million |
+| Architecture | 2D U-Net |
+| Parameters | 8.12 Million |
+| Input Channels | 3 |
+| Output Channels | 1 |
+| Feature Channels | 32, 64, 128, 256, 512 |
+| Image Resolution | 128 × 128 |
+| In-plane Spacing | 1.5 mm |
+| Connection Type | Skip Connections |
 
-## Repository Structure
+Each convolutional block uses two 3 × 3 convolutions with normalization and activation, along with a 1 × 1 residual shortcut.
 
+---
+
+## 6. Training Configuration
+
+The model is trained using a brain-region-weighted reconstruction loss to improve the quality of generated MRI images.
+
+### Training Parameters
+
+| Item | Value |
+|---|---|
+| Model | 2D U-Net |
+| Parameters | 8.12M |
+| Input / Output | 3 modalities in, 1 target out |
+| Loss Function | L1 + 0.5 × (1 − SSIM) |
+| Brain Pixel Weight | 3× |
+| Optimizer | AdamW |
+| Learning Rate | 1e-4 |
+| Weight Decay | 1e-4 |
+| Training Schedule | 30 rounds |
+| Patients per Round | 120 |
+| Epochs per Round | 2 |
+| Batch Size | 32 |
+| Image Size | 128 × 128 |
+| In-plane Spacing | 1.5 mm |
+
+### Loss Function
+
+The model uses a combination of L1 loss and SSIM-based loss.
+
+The loss function is:
+
+```text
+Loss = L1 Loss + 0.5 × (1 - SSIM)
 ```
-.
+
+Brain pixels are weighted 3 times more than other pixels to give greater importance to brain-region reconstruction.
+
+This encourages the model to preserve important anatomical structures while generating MRI sequences.
+
+### Optimizer
+
+AdamW optimizer is used with:
+
+- Learning Rate: 0.0001
+- Weight Decay: 0.0001
+
+---
+
+## 7. Repository Structure
+
+```text
+Brain-MRI-Sequence-Synthesis/
+│
 ├── README.md
 ├── requirements.txt
 ├── .gitignore
-├── best_t1.pth                 # Trained weights, T1 model
-├── best_t1ce.pth               # Trained weights, T1ce model
-├── best_t2.pth                 # Trained weights, T2 model
-├── real_t1.nii.gz              # Real sample volumes
+│
+├── best_t1.pth
+├── best_t1ce.pth
+├── best_t2.pth
+│
+├── real_t1.nii.gz
 ├── real_t1ce.nii.gz
 ├── real_t2.nii.gz
-├── generated_t1.nii.gz         # Generated sample volumes
+│
+├── generated_t1.nii.gz
 ├── generated_t1ce.nii.gz
 ├── generated_t2.nii.gz
-├── fairreal.nii.gz             # Real vs generated pair for fair comparison
+│
+├── fairreal.nii.gz
 ├── fairgenerated.nii.gz
-├── comparison_25.pdf           # Slice-level comparison
-├── real_vs_generated_v2.png    # Result figures
+│
+├── comparison_25.pdf
+├── real_vs_generated_v2.png
 ├── t1_vs_t1ce.png
 ├── t1_vs_t2.png
 ├── t2_layout2.png
-└── *.py / *.ipynb              # Training, inference, visualization code
+│
+└── Training and Inference Files
+    ├── *.py
+    └── *.ipynb
 ```
 
-## Installation
+Note: Include the FLAIR checkpoint and corresponding sample volumes in this structure if they are available in the repository.
+
+---
+
+## 8. Installation
+
+### Step 1: Clone the Repository
 
 ```bash
-git clone https://github.com/<your-username>/<repo-name>.git
-cd <repo-name>
+git clone https://github.com/<your-username>/<repository-name>.git
+```
 
+### Step 2: Navigate to the Project
+
+```bash
+cd <repository-name>
+```
+
+### Step 3: Create a Virtual Environment
+
+```bash
 python -m venv venv
-# Windows
-venv\Scripts\activate
-# Linux / macOS
-source venv/bin/activate
+```
 
+Activate the environment.
+
+**Windows:**
+
+```bash
+venv\Scripts\activate
+```
+
+**Linux / macOS:**
+
+```bash
+source venv/bin/activate
+```
+
+### Step 4: Install Dependencies
+
+```bash
 pip install -r requirements.txt
 ```
 
-**Suggested `requirements.txt`:**
-```
+### Requirements
+
+The project uses the following Python libraries:
+
+```text
 torch
 numpy
 nibabel
@@ -143,86 +342,202 @@ scikit-image
 tqdm
 ```
 
-A GPU is recommended for training; inference works on CPU.
+A GPU is recommended for model training. CPU can also be used for inference, although processing may take longer.
 
-## Usage
+---
 
-### 1. Load a pretrained model
+## 9. Usage
+
+### 9.1 Load the Trained Model
+
+Load the trained model checkpoint using PyTorch.
 
 ```python
 import torch
 
-model = UNet(in_ch=3, out_ch=1)   # use the UNet class from this repo's code
-model.load_state_dict(torch.load("best_t1.pth", map_location="cpu"))
+model = UNet(in_ch=3, out_ch=1)
+
+model.load_state_dict(
+    torch.load("best_t1.pth", map_location="cpu")
+)
+
 model.eval()
 ```
 
-### 2. Generate a sequence for one case
+### 9.2 Generate an MRI Sequence
+
+Load the preprocessed patient data.
 
 ```python
 import numpy as np
+import torch
 
 data = np.load("processed/BraTS2021_01597.npz")
-x = data["x"].astype("float32")            # (slices, 4, 128, 128)
 
-# Keep the 3 input modalities (drop the target one), then predict slice by slice
-inputs = torch.from_numpy(x[:, [1, 2, 3]])  # adjust indices to your modality order
+x = data["x"].astype("float32")
+
+inputs = torch.from_numpy(x[:, [1, 2, 3]])
+
 with torch.no_grad():
-    pred = model(inputs)                    # (slices, 1, 128, 128)
+    pred = model(inputs)
 ```
 
-### 3. Save as NIfTI and view
+The three input channels represent the available MRI modalities, while the model predicts the missing target sequence.
+
+Adjust the input modality indices according to the target sequence and the actual dataset channel order.
+
+### 9.3 Save the Generated MRI Volume
+
+The generated MRI volume can be saved in NIfTI format.
 
 ```python
 import nibabel as nib
+import numpy as np
 
 volume = pred.squeeze(1).permute(1, 2, 0).numpy()
-nib.save(nib.Nifti1Image(volume, affine=np.eye(4)), "generated_t1.nii.gz")
+
+nib.save(
+    nib.Nifti1Image(volume, affine=np.eye(4)),
+    "generated_t1.nii.gz"
+)
 ```
 
-Open the result in [3D Slicer](https://www.slicer.org/) or ITK-SNAP.
+### 9.4 Visualize MRI Scans
 
-### 4. Inspect the provided samples
+The generated MRI volumes can be opened using:
 
-```python
-import nibabel as nib
-real = nib.load("real_t1.nii.gz").get_fdata()
-fake = nib.load("generated_t1.nii.gz").get_fdata()
-print(real.shape, fake.shape)
-```
+- [3D Slicer](https://www.slicer.org/)
+- [ITK-SNAP](https://www.itksnap.org/)
 
-## Results
+These tools allow visualization and comparison of real and generated brain MRI scans.
 
-| Figure | Description |
-|---|---|
-| `real_vs_generated_v2.png` | Real vs. generated scans side by side |
-| `t1_vs_t1ce.png` | T1 vs. T1ce comparison |
-| `t1_vs_t2.png` | T1 vs. T2 comparison |
-| `t2_layout2.png` | T2 layout comparison |
-| `comparison_25.pdf` | Slice-level comparison across 25 slices |
+---
 
-**Quantitative metrics (fill in your numbers):**
+## 10. Results and Evaluation
 
-| Sequence | PSNR (dB) | SSIM | MAE |
-|---|---|---|---|
-| T1 | - | - | - |
-| T1ce | - | - | - |
-| T2 | - | - | - |
+The model performance was evaluated using **251 validation patients**.
 
-## Limitations
+Three quantitative evaluation metrics were considered:
 
-- Trained and evaluated on BraTS 2021 only (glioma patients, a single acquisition protocol), so generalization to other scanners or pathologies is untested.
-- A 2D slice-wise model can show slight inconsistencies between neighbouring slices.
-- Images are downsampled to 128 x 128, so fine anatomical detail is lost.
-- Generated scans are **not clinically validated**. For research and educational use only, not for diagnosis.
+**1. Whole SSIM**
 
-## Citation and Acknowledgements
+Measures structural similarity between the real and generated MRI images across the whole image.
 
-Please cite the BraTS dataset if you use this work:
+**2. Brain SSIM**
 
-- U. Baid et al., *The RSNA-ASNR-MICCAI BraTS 2021 Benchmark on Brain Tumor Segmentation and Radiogenomic Classification*, arXiv:2107.02314, 2021.
-- B. H. Menze et al., *The Multimodal Brain Tumor Image Segmentation Benchmark (BRATS)*, IEEE TMI, 2015.
+Measures structural similarity specifically within the brain region.
 
-## License
+**3. PSNR (Peak Signal-to-Noise Ratio)**
 
-Add a license (for example MIT) before publishing. Note that the BraTS data has its own usage terms.
+Measures the reconstruction quality of generated MRI images compared with real images. A higher PSNR indicates better reconstruction quality.
+
+### Table 1: Results on 251 Validation Patients
+
+| Target | Whole SSIM | Brain SSIM | PSNR (dB) |
+|---|---:|---:|---:|
+| FLAIR | 0.9202 | 0.7314 | 19.72 |
+| T1 | **0.9428** | **0.8058** | 20.47 |
+| T1ce | 0.9189 | 0.7238 | 20.16 |
+| T2 | 0.9365 | 0.7859 | **21.06** |
+
+### Results Interpretation
+
+- T1 achieved the highest Whole SSIM of 0.9428.
+- T1 achieved the highest Brain SSIM of 0.8058.
+- T2 achieved the highest PSNR of 21.06 dB.
+- FLAIR achieved a Whole SSIM of 0.9202.
+- T1ce achieved a Whole SSIM of 0.9189.
+
+These results demonstrate that the model can reconstruct different MRI sequences with varying levels of structural similarity and image quality.
+
+---
+
+## 11. Performance Ranking
+
+The following ranking compares the performance of all four MRI target sequences.
+
+### Table 2: Ranking (1 = Best)
+
+| Metric | 1st | 2nd | 3rd | 4th |
+|---|---|---|---|---|
+| Whole SSIM | T1 | T2 | FLAIR | T1ce |
+| Brain SSIM | T1 | T2 | FLAIR | T1ce |
+| PSNR | T2 | T1 | T1ce | FLAIR |
+
+### Overall Observation
+
+T1 performs best in terms of structural similarity, both across the entire image and within the brain region.
+
+T2 performs best in terms of PSNR, indicating better reconstruction quality according to the peak signal-to-noise ratio metric.
+
+The results also show that different MRI modalities have different reconstruction characteristics.
+
+---
+
+## 12. Limitations
+
+Although the project demonstrates promising results, certain limitations remain:
+
+- The model is trained and evaluated using the BraTS 2021 dataset.
+- Generalization to other MRI datasets and scanner types has not been established.
+- The 2D slice-wise architecture may produce inconsistencies between neighbouring slices.
+- Images are resized to 128 × 128, which can result in the loss of fine anatomical details.
+- MRI synthesis quality may vary depending on the target modality.
+- The generated MRI scans have not been clinically validated.
+
+**Important:** The generated MRI images are intended for research and educational purposes only. They should not be used for clinical diagnosis or treatment decisions.
+
+---
+
+## 13. Future Improvements
+
+Possible future improvements include:
+
+- Developing 3D U-Net architectures for better volumetric consistency.
+- Exploring diffusion models for improved MRI image synthesis.
+- Increasing image resolution to preserve fine anatomical structures.
+- Evaluating the model on additional MRI datasets.
+- Improving tumour-region reconstruction.
+- Exploring age- and sex-conditioned MRI synthesis.
+- Investigating more advanced evaluation metrics for anatomical similarity.
+- Improving generalization across different MRI scanners and acquisition protocols.
+
+---
+
+## 14. Citation and Acknowledgements
+
+This project uses the publicly available BraTS 2021 brain tumour dataset.
+
+We acknowledge the researchers and contributors who made the dataset available for medical imaging research.
+
+### References
+
+1. U. Baid et al., *The RSNA-ASNR-MICCAI BraTS 2021 Benchmark on Brain Tumor Segmentation and Radiogenomic Classification*, arXiv:2107.02314, 2021.
+
+2. B. H. Menze et al., *The Multimodal Brain Tumor Image Segmentation Benchmark (BRATS)*, IEEE Transactions on Medical Imaging, 2015.
+
+---
+
+## 15. License
+
+This project is intended for research and educational purposes.
+
+An appropriate open-source license, such as the MIT License, can be added to the repository.
+
+The BraTS dataset is subject to its own terms of use and licensing conditions.
+
+---
+
+## 👩‍💻 Author
+
+**Developed as a Deep Learning and Medical Image Synthesis Research Project.**
+
+**Project:** Brain MRI Sequence Synthesis Using Deep Learning  
+**Dataset:** BraTS 2021  
+**Framework:** PyTorch  
+**Architecture:** 2D U-Net  
+**Domain:** Artificial Intelligence | Deep Learning | Medical Image Processing
+
+---
+
+⭐ If you find this project useful, consider giving the repository a star!
