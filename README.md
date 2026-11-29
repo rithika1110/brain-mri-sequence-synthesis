@@ -58,15 +58,3 @@ Dataset
 
 The full processed dataset (processed/, processed.zip, synth_dataset.zip) is several GB and is not included in this repository. Add a download link here (Google Drive, Kaggle, Hugging Face, etc.).
 
-Original data source: add dataset name and citation here.
-
-Notes
-Models are trained separately for each sequence (T1, T1ce, T2).
-Outputs are for research and educational purposes only, not for clinical use.
-License
-
-Add a license (e.g. MIT) before publishing.
-
-Author
-
-Your name · your email or LinkedIn
